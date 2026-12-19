@@ -1,0 +1,18 @@
+{
+  "title": "Tasks API", "uid": "tasks-api", "schemaVersion": 39, "refresh": "5s",
+  "time": {"from": "now-15m", "to": "now"},
+  "panels": [
+    {"id": 1, "type": "timeseries", "title": "Requests per second", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+     "datasource": {"type": "prometheus", "uid": "prom"},
+     "targets": [{"expr": "sum(rate(http_requests_total[1m])) by (path)", "legendFormat": "{{path}}"}]},
+    {"id": 2, "type": "timeseries", "title": "p95 latency (s)", "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+     "datasource": {"type": "prometheus", "uid": "prom"},
+     "targets": [{"expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[1m])) by (le, path))", "legendFormat": "{{path}}"}]},
+    {"id": 3, "type": "timeseries", "title": "Errors (4xx/5xx) per second", "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+     "datasource": {"type": "prometheus", "uid": "prom"},
+     "targets": [{"expr": "sum(rate(http_requests_total{status=~\"4..|5..\"}[1m])) by (status)", "legendFormat": "{{status}}"}]},
+    {"id": 4, "type": "stat", "title": "Tasks created", "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+     "datasource": {"type": "prometheus", "uid": "prom"},
+     "targets": [{"expr": "tasks_created_total"}]}
+  ]
+}
