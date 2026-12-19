@@ -46,12 +46,10 @@ jobs:
       - name: Build image
         run: docker build -t tasks-api:ci .
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: tasks-api:ci
-          severity: CRITICAL
-          exit-code: "1"
-          ignore-unfixed: true
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image --severity CRITICAL --exit-code 1 --ignore-unfixed tasks-api:ci
+
       - name: Create kind cluster
         uses: helm/kind-action@v1
       - name: Deploy to Kubernetes (kind)
