@@ -68,7 +68,7 @@ jobs:
         run: |
           mkdir -p zap && chmod 777 zap
           docker run --network host -v $(pwd)/zap:/zap/wrk:rw ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://localhost:8000/openapi.json -f openapi -r zap-report.html -I
+            zap-api-scan.py -t http://localhost:8000/openapi.json -f openapi -r zap-report.html -I
       - uses: actions/upload-artifact@v4
         if: always()
         with:
