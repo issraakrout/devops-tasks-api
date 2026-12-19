@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: tasks-api
-          image: issraakrout1/tasks-api:latest   # replace with your Docker Hub username
+          image: issraakrout1/tasks-api:latest  
           imagePullPolicy: IfNotPresent
           ports: [{containerPort: 8000}]
           env:
