@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/tasks-api
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -16,3 +19,76 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: pytest -v
+
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install bandit
+      - name: Bandit static scan
+        run: |
+          bandit -r app -f txt -o bandit-report.txt || true
+          bandit -r app -ll
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sast-report
+          path: bandit-report.txt
+
+  deploy-and-dast:
+    needs: [test, sast]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t tasks-api:ci .
+      - name: Trivy image scan
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image --severity CRITICAL --exit-code 1 --ignore-unfixed tasks-api:ci
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+      - name: Deploy to Kubernetes (kind)
+        run: |
+          kind load docker-image tasks-api:ci --name chart-testing
+          kubectl apply -f k8s/
+          kubectl set image deployment/tasks-api tasks-api=tasks-api:ci
+          kubectl rollout status deployment/tasks-api --timeout=120s
+          kubectl get pods,svc
+      - name: Port-forward service
+        run: |
+          kubectl port-forward svc/tasks-api 8000:8000 &
+          sleep 5
+          curl -f http://localhost:8000/health
+      - name: DAST - OWASP ZAP baseline scan
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --network host -v $(pwd)/zap:/zap/wrk:rw ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py -t http://localhost:8000/openapi.json -f openapi -r zap-report.html -I
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dast-report
+          path: zap/zap-report.html
+
+  publish:
+    needs: deploy-and-dast
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
