@@ -87,6 +87,11 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/ready")
+def ready():
+    return {"status": "ready"}
+
+
 @app.get("/metrics")
 def metrics():
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

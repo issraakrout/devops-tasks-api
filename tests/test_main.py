@@ -28,3 +28,7 @@ def test_metrics_exposed():
     client.get("/health")
     body = client.get("/metrics").text
     assert "http_requests_total" in body and "http_request_duration_seconds" in body
+
+
+def test_ready():
+    assert client.get("/ready").json() == {"status": "ready"}
